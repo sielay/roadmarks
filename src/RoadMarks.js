@@ -1,17 +1,13 @@
 'use strict';
 
 var fs        = require('fs'),
-    glob      = require('glob'),
     path      = require('path'),
     lexer     = require('marked').lexer,
-    util      = require('util'),
     EOL       = require('os').EOL,
-    slash     = require('slash'),
     chalk     = require('chalk'),
-    eachAsync = require('each-async'),
-    _         = require('lodash'),
     runner    = require('./runner'),
-    giParser  = require('gitignore-parser');
+    fileUtils = require('./files'),
+    ignore    = require('ignore');
 
 /**
  * @class
@@ -117,61 +113,54 @@ function RoadMarks(config) {
  */
 RoadMarks.prototype.findDocFiles = function (rootSearchPath, rootPath, allowReadme, callback) {
 
-    var excludes = _.clone(this.getDefaultExcludes()),
-        excludedirs = [],
-        searchPath = (rootSearchPath + this.getDefaultPattern()).replace(/\/\//g, '/'), g, gi = null, that = this;
+    var excludes = this.getDefaultExcludes().slice(),
+        searchPath = rootSearchPath + this.getDefaultPattern(),
+        gi = null,
+        that = this,
+        fileList;
+
+    function done(error, list) {
+        setImmediate(function () {
+            callback(error, list);
+        });
+    }
 
     if (!allowReadme) {
-        excludes.push(/README\.md$/);
+        excludes.push(/README\.md$/i);
     }
 
-    if (fs.existsSync(rootSearchPath + '/.gitignore')) {
-        gi = giParser.compile(fs.readFileSync(rootSearchPath + '/.gitignore', 'utf8'));
-    }
-    ;
-
-    g = glob(rootSearchPath + '/**/.+(git|hg)', {dot: true, nodir: false}, function (error, dirList) {
-        if (error) {
-            if (error.code !== 'EACCESS') {
-                return callback(error);
-            }
-            return g.continue();
+    try {
+        if (fs.existsSync(rootSearchPath + '/.gitignore')) {
+            gi = ignore().add(fs.readFileSync(rootSearchPath + '/.gitignore', 'utf8'));
         }
-        dirList.forEach(function (dir) {
-            var dirPath = path.relative(rootPath, path.dirname(dir));
+
+        // Skip every directory that holds its own .git or .hg repository.
+        fileUtils.globSync(rootSearchPath + '/**/.+(git|hg)', {dot: true}).forEach(function (dir) {
+            var dirPath = fileUtils.toPosix(path.relative(rootPath, path.dirname(dir)));
             if (dirPath !== '') {
-                excludes.push(new RegExp('^' + dirPath));
+                excludes.push(new RegExp('^' + fileUtils.escapeRegExp(dirPath)));
             }
         });
+
         that.debug(1, 'RoadMarks.findDocFiles ', rootSearchPath);
-        //this.debug(2, 'RoadMarks.findDocFiles - project path ', rootPath);
-        //this.debug(2, 'RoadMarks.findDocFiles - excludes ', excludes);
         that.debug(2, 'RoadMarks.findDocFiles - searchPattern ', searchPath);
 
-        g = glob(searchPath, function (error, fileList) {
-
-            if (error) {
-                if (error.code !== 'EACCESS') {
-                    return callback(error);
-                }
-                return g.continue();
-            }
-
-            fileList.forEach(function (item, index) {
-                fileList[index] = slash(path.relative(rootPath, item));
-            });
-
-            callback(null, fileList.filter(function (item) {
-                return !excludes.some(function (exclude) {
-                    if (gi !== null && gi.denies(item)) {
-                        return true;
-                    }
-                    return exclude.test(item);
-                });
-            }));
+        fileList = fileUtils.globSync(searchPath).filter(function (item) {
+            return !(gi !== null && fileUtils.gitignored(gi, rootSearchPath, item));
+        }).map(function (item) {
+            return fileUtils.toPosix(path.relative(rootPath, item));
         });
+    } catch (error) {
+        return done(error);
+    }
 
-    });
+    fileList.sort();
+
+    done(null, fileList.filter(function (item) {
+        return !excludes.some(function (exclude) {
+            return exclude.test(item);
+        });
+    }));
 };
 
 function jpath(parent, parts) {
@@ -210,10 +199,26 @@ RoadMarks.prototype.getFiles = function (absPath, rootPath, callback) {
     if (cache) {
         return callback(null, cache);
     }
-    this.findDocFiles(absPath, rootPath, false, function (error, list) {
-        if (error) throw Error;
+    this.findDocFiles(absPath, rootPath, true, function (error, list) {
+        if (error) throw error;
+        var readmeDirs = [];
+        list = list.filter(function (item) {
+            if (!fileUtils.isReadme(path.posix.basename(item))) return true;
+            // A README stands for its directory, so list the directory even
+            // when it holds no other Markdown files.
+            var dir = path.posix.dirname(item);
+            if (dir !== '.' && dir.indexOf('..') !== 0) readmeDirs.push(dir);
+            return false;
+        });
         that.organizeFiles(list, function (error, tree) {
-            if (error) throw Error;
+            if (error) throw error;
+            readmeDirs.forEach(function (dir) {
+                var node = tree;
+                dir.split('/').forEach(function (part) {
+                    if (node[part] === undefined || node[part] === true) node[part] = {};
+                    node = node[part];
+                });
+            });
             callback(null, that.setFiles(absPath, tree));
         });
     });
@@ -269,40 +274,66 @@ RoadMarks.prototype.harvest = function (tokens, filePath) {
     var title = path.basename(filePath).replace(/\.(md)$/i, ''),
         bundle = [],
         ignore = false,
-        ignoreOpen = /\<\!--\s*RM-IGNORE\s*--\>/,
-        ignoreClose = /\<\!--\s*\/RM-IGNORE\s*--\>/,
+        ignoreTag = /<!--\s*(\/?)RM-IGNORE\s*-->/g,
         last = null,
         current = null,
         stack = [bundle],
         currentList = bundle;
 
-    tokens.forEach(function (token) {
+    function addHeading(token) {
+        if (token.depth === 1) return title = token.text;
 
-        if (token.type === 'html' && token.text.match(ignoreOpen)) return ignore = true;
-        if (token.type === 'html' && token.text.match(ignoreClose)) return ignore = false;
-        if (ignore) return;
+        current = {
+            title: token.text,
+            level: token.depth
+        };
+        if (last) {
+            (function () {
+                if (current.level === last.level) return;
+                if (current.level > last.level) {
+                    stack.push(currentList);
+                    return (currentList = (last.items = last.items || []));
+                }
+                currentList = stack.pop();
+            })();
+        }
+        currentList.push(current);
+        last = current;
+    }
 
-        if (token.type === 'heading' && token.depth === 1)  return title = token.text;
+    function visit(token) {
+        var text, match;
 
         if (token.type === 'heading') {
-            current = {
-                title: token.text,
-                level: token.depth
-            };
-            if (last) {
-                (function () {
-                    if (current.level === last.level) return;
-                    if (current.level > last.level) {
-                        stack.push(currentList);
-                        return (currentList = (last.items = last.items || []));
-                    }
-                    currentList = stack.pop();
-                })();
-            }
-            currentList.push(current);
-            last = current;
+            if (!ignore) addHeading(token);
+            return;
         }
-    });
+
+        // Headings inside quotes and lists count, as they did with the
+        // flat token list of older Marked versions.
+        if (token.type === 'blockquote' && token.tokens) {
+            return token.tokens.forEach(visit);
+        }
+        if (token.type === 'list' && token.items) {
+            return token.items.forEach(function (item) {
+                (item.tokens || []).forEach(visit);
+            });
+        }
+
+        if (token.type !== 'html' && token.type !== 'paragraph' && token.type !== 'text') return;
+
+        // An RM-IGNORE marker can share a token with other text, so read
+        // every marker in the token in order. Markers in code spans do not
+        // count.
+        text = (token.raw || token.text || '').replace(/(`+)[\s\S]*?\1/g, '');
+        ignoreTag.lastIndex = 0;
+        while ((match = ignoreTag.exec(text)) !== null) {
+            ignore = match[1] !== '/';
+        }
+    }
+
+    tokens.forEach(visit);
+
     return {
         title: title,
         items: bundle
@@ -553,9 +584,9 @@ RoadMarks.prototype.process = function (tag, absFilePath, rootPath, callback) {
 
     var that = this,
         fileName = path.basename(absFilePath),
-        _defaults = _.clone(this.getDefaultOptions());
+        _defaults = Object.assign({}, this.getDefaultOptions());
 
-    tag = _.extend(_defaults, tag);
+    tag = Object.assign(_defaults, tag);
 
     //this.debug(1, 'RoadMarks.process ', absFilePath);
     //this.debug(2, JSON.stringify(tag, null, 3), '');
@@ -644,11 +675,12 @@ RoadMarks.prototype.getTitle = function (fullPath, callback) {
 
 
     if (isDir) {
-        if (fs.existsSync(fullPath + '/README.md')) {
-            indexPath = fullPath + '/README.md';
+        var readme = fileUtils.findReadme(fullPath);
+        if (readme) {
+            indexPath = fullPath + '/' + readme;
         } else {
-			return callback(null, key);
-		}
+            return callback(null, key);
+        }
     }
 
     this.get(indexPath, function (error, fileTag) {
@@ -707,25 +739,25 @@ RoadMarks.prototype.defaultFormatter = function (tag, absPath, projectAbsPath, c
     }
 
     //this.debug(2, 'RoadMarks..defaultFormatter#noparent', tag.noparent);
+    var isTopReadme = relation === '' || fileUtils.isReadme(relation), readme;
+
     if (tag.noparent === false) {
 
-        if (relation !== '' && relation !== 'README.md') {
+        if (!isTopReadme) {
 
-            if (basename !== 'README.md' && fs.existsSync(dirname + '/README.md')) {
-                navLinks.push('[Got to parent](./README.md)');
+            if (!fileUtils.isReadme(basename) && (readme = fileUtils.findReadme(dirname))) {
+                navLinks.push('[Go to parent](./' + readme + ')');
             }
-            if (basename === 'README.md' && fs.existsSync(dirname + '/../README.md')) {
-                navLinks.push('[Got to parent](./../README.md)');
+            if (fileUtils.isReadme(basename) && (readme = fileUtils.findReadme(dirname + '/..'))) {
+                navLinks.push('[Go to parent](./../' + readme + ')');
             }
         }
     }
 
     //this.debug(2, 'RoadMarks..defaultFormatter#notop', tag.notop);
     if (tag.notop === false) {
-        if (relation !== '' && relation !== 'README.md') {
-            if (fs.existsSync(projectAbsPath + '/README.md')) {
-                navLinks.push('[Got to top](/README.md)');
-            }
+        if (!isTopReadme && (readme = fileUtils.findReadme(projectAbsPath))) {
+            navLinks.push('[Go to top](/' + readme + ')');
         }
     }
 
@@ -754,7 +786,7 @@ RoadMarks.prototype.defaultFormatter = function (tag, absPath, projectAbsPath, c
 
     function files(string, dir, parent, rootdir, indent, cb) {
 
-        var keys = Object.keys(dir), keysCopy = _.clone(keys), keyMap = [];
+        var keys = Object.keys(dir), keysCopy = keys.slice(), keyMap = [];
 
         if (keys && keys.length > 0 && indent === 0 && (tag.content && tag.content.items)) {
             string += EOL + '****' + EOL + EOL;
@@ -822,7 +854,7 @@ RoadMarks.prototype.defaultFormatter = function (tag, absPath, projectAbsPath, c
 
                 }
 
-                if (tag['list-images'] && fileTag.images) {
+                if (tag['list-images'] && fileTag && fileTag.images) {
 
                     fileTag.images.forEach(function (image) {
 
@@ -843,7 +875,7 @@ RoadMarks.prototype.defaultFormatter = function (tag, absPath, projectAbsPath, c
                     });
                 }
 
-                if (tag['list-definitions'] && fileTag.definitions) {
+                if (tag['list-definitions'] && fileTag && fileTag.definitions) {
 
                     fileTag.definitions.forEach(function (definition) {
 
@@ -881,7 +913,7 @@ RoadMarks.prototype.defaultFormatter = function (tag, absPath, projectAbsPath, c
         this.debug(1, 'dirname', dirname);
         if (tag.tree !== false) {
 
-            this.debug(1, 'tree', path.resolve(dirname + tag.tree.replace(/(^\.|\*)/g, '')));
+            this.debug(1, 'tree', path.resolve(dirname + String(tag.tree).replace(/(^\.|\*)/g, '')));
         }
         files(string, tag.files, dirname, dirname, 0, tableCheck);
         return;
