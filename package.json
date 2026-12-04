@@ -13,7 +13,9 @@
   ],
   "scripts": {
     "test": "node --test test/test.js",
-    "docs": "node bin/roadmarks"
+    "docs": "node bin/roadmarks",
+    "site": "eleventy --config=site/eleventy.config.mjs",
+    "site:serve": "eleventy --config=site/eleventy.config.mjs --serve"
   },
   "engines": {
     "node": ">=18.3"
@@ -56,6 +58,8 @@
     "picomatch": "^4.0.7"
   },
   "devDependencies": {
+    "@11ty/eleventy": "^3.1.8",
+    "markdown-it": "^14.3.3",
     "should": "^13.2.3"
   }
 }

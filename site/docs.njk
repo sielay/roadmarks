@@ -1,0 +1,24 @@
+---
+layout: base.njk
+pagination:
+  data: docs
+  size: 1
+  alias: doc
+permalink: "{{ doc.url }}"
+eleventyComputed:
+  title: "{{ doc.title }}"
+---
+<div class="docs">
+  <nav class="toc" aria-label="Documentation">
+    <ul>
+    {%- for item in docs %}
+      <li class="depth-{{ item.depth }}"><a href="{{ item.url }}"{% if item.url == doc.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+    {%- endfor %}
+    </ul>
+  </nav>
+  <article>
+    <h1>{{ doc.title }}</h1>
+    {{ doc.source | markdown(doc.rel) | safe }}
+    <p class="muted-note"><a href="{{ site.repo }}/blob/master/{{ doc.rel }}">View this page on GitHub</a></p>
+  </article>
+</div>

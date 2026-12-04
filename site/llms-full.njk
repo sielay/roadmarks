@@ -1,0 +1,12 @@
+---
+permalink: /llms-full.txt
+eleventyExcludeFromCollections: true
+---
+{{ readme | safe }}
+{% for doc in docs %}
+---
+
+Source: {{ site.url }}{{ doc.url }}
+
+{{ doc.source | safe }}
+{% endfor %}
