@@ -1,10 +1,10 @@
 {
   "name": "roadmarks",
-  "version": "1.6.3",
+  "version": "2.0.0",
   "description": "Extensive tool to create and maintain Markdown documentation tables of contents and navigation",
-  "main": "index.js",
+  "main": "src/RoadMarks.js",
   "scripts": {
-    "test": "mocha"
+    "test": "node --test test/test.js"
   },
   "bin": {
     "roadmarks": "./bin/roadmarks"
@@ -32,18 +32,20 @@
   },
   "homepage": "https://github.com/sielay/roadmarks",
   "dependencies": {
-    "chalk": "^1.0.0",
-    "command-line-args": "^0.5.5",
-    "each-async": "^1.1.1",
-    "gitignore-parser": "0.0.1",
-    "glob": "^4.4.1",
-    "lodash": "^3.3.1",
-    "marked": "^0.3.3",
-    "slash": "^1.0.0",
-    "wildglob": "0.0.1"
+    "chalk": "^4.1.2",
+    "ignore": "^7.0.17",
+    "marked": "^15.0.12",
+    "picomatch": "^4.0.7"
   },
   "devDependencies": {
-    "mocha": "^2.1.0",
-    "should": "^5.0.1"
-  }
+    "should": "^13.2.3"
+  },
+  "engines": {
+    "node": ">=18.3"
+  },
+  "files": [
+    "bin",
+    "src",
+    "CHANGELOG.md"
+  ]
 }

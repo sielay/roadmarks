@@ -1,7 +1,5 @@
 <!-- RM(tree:/) -->
 
-[Got to parent](./README.md) | [Got to top](/README.md)
-
 * [Why?](#why)
 * [Features](#features)
 * [Installation](#installation)
@@ -22,7 +20,6 @@
     * [snippets](./doc/markup/snippets.md)
     * [Tree](./doc/markup/tree.MD)
   * [Roadmarks](./doc/INDEX.MD)
-* [Roadmarks](./README.MD)
 
 
 

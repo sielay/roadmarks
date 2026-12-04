@@ -1,33 +1,60 @@
 #!/usr/bin/env node
-var cliArgs = require('command-line-args'),
-	chalk   = require('chalk'),
-	runner  = require('./../src/runner'),
-	fs      = require('fs'),
-	EOL     = require('os').EOL;
+'use strict';
 
-/* define the command-line options */
-var cli = cliArgs([
-	{name: 'verbose', type: Boolean, alias: 'v', description: 'Write plenty output'},
-	{name: 'verbose2', type: Boolean, alias: 'vv', description: 'Write plenty output'},
-	{name: 'verbose3', type: Boolean, alias: 'vvv', description: 'Write plenty output'},
-	{name: 'help', type: Boolean, alias: 'h', description: 'Print usage instructions'},
-	{name: 'dir', type: String, alias: 'd', description: 'Project main directory'},
-	{name: 'file', type: String, alias: 'f', description: 'Single file'}
-]);
+var parseArgs = require('util').parseArgs,
+	chalk     = require('chalk'),
+	runner    = require('./../src/runner'),
+	fs        = require('fs');
+
+var usage = [
+	'Usage: roadmarks [options]',
+	'',
+	'Options:',
+	'  -d, --dir <path>   Project main directory (default: current directory)',
+	'  -f, --file <path>  Process a single file',
+	'  -v, --verbose      Write more output; repeat for more (-vv, -vvv)',
+	'      --verbose2     Same as -vv',
+	'      --verbose3     Same as -vvv',
+	'  -h, --help         Print usage instructions'
+].join('\n');
 
 /* parse the supplied command-line values */
+var parsed;
 try {
-	var options = cli.parse();
+	parsed = parseArgs({
+		options: {
+			verbose : {type: 'boolean', short: 'v', multiple: true},
+			verbose2: {type: 'boolean'},
+			verbose3: {type: 'boolean'},
+			help    : {type: 'boolean', short: 'h'},
+			dir     : {type: 'string', short: 'd'},
+			file    : {type: 'string', short: 'f'}
+		},
+		allowPositionals: true
+	});
 } catch (e) {
-	console.error(chalk.red(e));
-	return;
+	console.error(chalk.red(e.message));
+	console.error(usage);
+	process.exit(1);
 }
+
+var values = parsed.values,
+	options = {};
+
+if (values.help) {
+	console.log(usage);
+	process.exit(0);
+}
+
+if (values.dir) options.dir = values.dir;
+if (values.file) options.file = values.file;
+
 if (fs.existsSync(process.cwd() + '/.roadmarksignore')) {
-	var content = fs.readFileSync(process.cwd() + '/.roadmarksignore', 'utf8').split(EOL);
-	if(content.length) {
+	var content = fs.readFileSync(process.cwd() + '/.roadmarksignore', 'utf8').split(/\r?\n/);
+	if (content.length) {
 		var excludes = [];
-		content.forEach(function(ex){
-			if(ex.length > 0) {
+		content.forEach(function (ex) {
+			if (ex.length > 0) {
 				excludes.push(new RegExp(ex));
 			}
 		});
@@ -35,8 +62,8 @@ if (fs.existsSync(process.cwd() + '/.roadmarksignore')) {
 	}
 }
 
-if (options.verbose) options.verbose = 1;
-if (options.verbose2) options.verbose = 2;
-if (options.verbose3) options.verbose = 3;
+if (values.verbose) options.verbose = Math.min(values.verbose.length, 3);
+if (values.verbose2) options.verbose = 2;
+if (values.verbose3) options.verbose = 3;
 
 runner(options);

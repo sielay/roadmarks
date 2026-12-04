@@ -1,27 +1,22 @@
 'use strict';
 
-var should               = require('should'),
+var test                 = require('node:test'),
+    describe             = test.describe,
+    it                   = test.it,
+    should               = require('should'),
     RoadMarks            = require('./../src/RoadMarks'),
-    util                 = require('util'),
     fs                   = require('fs'),
     jsonMock             = require('./jsonMock'),
     path                 = require('path'),
     lexer                = require('marked').lexer,
-    PROJECT_PATH         = path.resolve(__dirname + '/../'),
-    DOC_PATH             = path.resolve(__dirname + '/../doc'),
-    README_PATH          = path.resolve(__dirname + '/../README.md'),
-    README2_PATH         = path.resolve(__dirname + '/../doc/README.md'),
-    INSTALLATION_PATH    = path.resolve(__dirname + '/../doc/installation.md'),
-    IGNORE_PATH          = path.resolve(__dirname + '/../doc/markup/ignore.mD'),
-    FILE_NOT_EXISTS_PATH = path.resolve(__dirname + '/file_not_exists'),
-    chalk                = require('chalk');
+    PROJECT_PATH         = path.resolve(__dirname + '/fixture'),
+    DOC_PATH             = path.resolve(__dirname + '/fixture/doc'),
+    README_PATH          = path.resolve(__dirname + '/fixture/README.MD'),
+    README2_PATH         = path.resolve(__dirname + '/fixture/doc/README.MD'),
+    INSTALLATION_PATH    = path.resolve(__dirname + '/fixture/doc/installation.md'),
+    IGNORE_PATH          = path.resolve(__dirname + '/fixture/doc/markup/ignore.mD'),
+    FILE_NOT_EXISTS_PATH = path.resolve(__dirname + '/file_not_exists');
 
-Object.prototype.dump = function (cons) {
-    if (cons) {
-        return console.log(this);
-    }
-    console.log(util.inspect(this, false, null));
-}
 
 describe('Roadmarks', function () {
     it('Should initiate', function () {
@@ -58,7 +53,7 @@ describe('File parser', function () {
 
     });
 
-    it('Should get data from cache', function (next) {
+    it('Should get data from cache', function (t, next) {
 
         var rm = new RoadMarks();
         rm.getSync(README_PATH).should.be.false;
@@ -102,10 +97,10 @@ describe('File map', function () {
         rm2.getDefaultExcludes().should.be.eql([/\.git/]);
     });
 
-    it('Should be able to map files in the project', function (next) {
+    it('Should be able to map files in the project', function (t, next) {
 
         var rm = new RoadMarks();
-        rm.findDocFiles(__dirname + '/..', PROJECT_PATH, false, function (error, list) {
+        rm.findDocFiles(PROJECT_PATH, PROJECT_PATH, false, function (error, list) {
 
             should.not.exist(error);
             should(list).be.eql(jsonMock('file.list'));
@@ -113,7 +108,7 @@ describe('File map', function () {
         });
     });
 
-    it('Should beable to organize files in the project', function (next) {
+    it('Should beable to organize files in the project', function (t, next) {
 
         var rm = new RoadMarks();
         rm.organizeFiles(jsonMock('file.list'), function (error, tree) {
@@ -128,7 +123,7 @@ describe('File map', function () {
 
 describe('Process file', function () {
 
-    it('Should find non-ignored blocks', function (done) {
+    it('Should find non-ignored blocks', function (t, done) {
         var rm = new RoadMarks(),
             actual = [];
         rm.parse(fs.readFileSync(IGNORE_PATH, 'utf8'), IGNORE_PATH, function (tag, filePath, cb) {
@@ -140,17 +135,15 @@ describe('Process file', function () {
             cb(null, 'TAG-CONTENT');
         }, function (error, blockData) {
             should.not.exist(error);
-            fs.writeFileSync(__dirname + '/mockups/parse.emde', blockData, 'utf8');
             blockData.should.eql(fs.readFileSync(__dirname + '/mockups/parse.emde', 'utf8'));
             // we don't test blockData as it's dynamic
-            fs.writeFileSync(__dirname + '/mockups/tags.ignore.json', JSON.stringify(actual, null, 4), 'utf8');
             actual.should.eql(jsonMock('tags.ignore'));
             done();
 
         });
     });
 
-    it('Generate index - content', function (next) {
+    it('Generate index - content', function (t, next) {
         var rm = new RoadMarks(),
             tag = {notop: true, noparent: true, nosiblings: true};
         rm.process(tag, IGNORE_PATH, PROJECT_PATH, function (error, tag) {
@@ -159,7 +152,7 @@ describe('Process file', function () {
         });
     });
 
-    it('Generate index - tree', function (next) {
+    it('Generate index - tree', function (t, next) {
         var rm = new RoadMarks(),
             tag = {
                 tree      : 'markup',
@@ -172,7 +165,7 @@ describe('Process file', function () {
         });
     });
 
-    it('Generate index - depth', function (next) {
+    it('Generate index - depth', function (t, next) {
         var rm = new RoadMarks(),
             tag = {
                 tree : '*',
@@ -190,7 +183,7 @@ describe('Process file', function () {
 
 describe('Formatter', function () {
 
-    it('Format inner index', function (done) {
+    it('Format inner index', function (t, done) {
 
         var rm = new RoadMarks();
         rm.defaultFormatter(jsonMock('content.index'), IGNORE_PATH, PROJECT_PATH, function (error, lines) {
@@ -208,7 +201,7 @@ describe('Formatter', function () {
         });
     });
 
-    it('Format full toc', function (done) {
+    it('Format full toc', function (t, done) {
         var rm = new RoadMarks();
         rm.process({}, INSTALLATION_PATH, PROJECT_PATH, function (error, tag) {
             rm.defaultFormatter(tag, INSTALLATION_PATH, PROJECT_PATH, function (error, lines) {
@@ -228,38 +221,23 @@ describe('Formatter', function () {
 
 });
 
-describe('.git and .hg ignoring', function (done) {
+describe('.git and .hg ignoring', function () {
 
-    it('Should not list directory containing .git subfolder', function (next) {
+    ['.git', '.hg'].forEach(function (vcs) {
 
-        fs.mkdir(DOC_PATH + '/markup/.git', function (error, success) {
-            if (error && error.code !== 'EEXIST') {
-                console.log(chalk.red(error));
-                return next();
-            }
+        it('Should not list directory containing ' + vcs + ' subfolder', function (t, next) {
 
-            var rm = new RoadMarks();
-            rm.findDocFiles(__dirname + '/..', PROJECT_PATH, false, function (error, list) {
-                should.not.exist(error);
-                should(list).be.eql(jsonMock('file.list.git'));
-                fs.rmdir(DOC_PATH + '/markup/.git', next);
+            var vcsPath = DOC_PATH + '/markup/' + vcs;
+            fs.mkdirSync(vcsPath, {recursive: true});
+            t.after(function () {
+                fs.rmSync(vcsPath, {recursive: true, force: true});
             });
-        });
-    });
-
-    it('Should not list directory containing .hg subfolder', function (next) {
-
-        fs.mkdir(DOC_PATH + '/markup/.hg', function (error, success) {
-            if (error && error.code !== 'EEXIST') {
-                console.log(chalk.red(error));
-                return next();
-            }
 
             var rm = new RoadMarks();
-            rm.findDocFiles(__dirname + '/..', PROJECT_PATH, false, function (error, list) {
+            rm.findDocFiles(PROJECT_PATH, PROJECT_PATH, false, function (error, list) {
                 should.not.exist(error);
                 should(list).be.eql(jsonMock('file.list.git'));
-                fs.rmdir(DOC_PATH + '/markup/.hg', next);
+                next();
             });
         });
     });
@@ -277,11 +255,11 @@ describe('Header links', function () {
 });
 
 describe('Ordered file trees', function () {
-    it('Orders TOC for files', function (callback) {
+    it('Orders TOC for files', function (t, callback) {
         var rm = new RoadMarks();
         rm.parse(
             '<!-- RM(tree:/) --><!-- /RM -->',
-            path.resolve(__dirname + '/../README.MD'),
+            README_PATH,
             function (tag, filePath, cb) {
                 rm.process(tag, filePath, PROJECT_PATH, cb);
             },
@@ -291,10 +269,114 @@ describe('Ordered file trees', function () {
             function (error, blockData) {
                 should.not.exists(error);
                 should.exists(blockData);
-                fs.writeFileSync(__dirname + '/mockups/orderedfiles.emde', blockData, 'utf8');
                 blockData.should.eql(fs.readFileSync(__dirname + '/mockups/orderedfiles.emde', 'utf8'));
                 callback();
             }
         );
+    });
+});
+describe('Regressions', function () {
+
+    var os = require('os'),
+        childProcess = require('child_process'),
+        BIN = path.resolve(__dirname + '/../bin/roadmarks');
+
+    function tempProject(t, layout) {
+        var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmarks-'));
+        t.after(function () {
+            fs.rmSync(dir, {recursive: true, force: true});
+        });
+        Object.keys(layout).forEach(function (file) {
+            fs.mkdirSync(path.dirname(path.join(dir, file)), {recursive: true});
+            fs.writeFileSync(path.join(dir, file), layout[file], 'utf8');
+        });
+        return dir;
+    }
+
+    it('Closes an RM-IGNORE block that shares a token with text', function () {
+        var rm = new RoadMarks(),
+            content = [
+                '# Title',
+                '',
+                '<!-- RM-IGNORE -->',
+                '##Not a heading',
+                '## Hidden',
+                '<!-- /RM-IGNORE -->',
+                '',
+                '## Shown',
+                '',
+                'Write `<!-- RM-IGNORE -->` to hide a part.',
+                '',
+                '> ## Quoted',
+                ''
+            ].join('\n');
+        rm.harvest(lexer(content), 'x.md').should.eql({
+            title: 'Title',
+            items: [
+                {title: 'Shown', level: 2},
+                {title: 'Quoted', level: 2}
+            ]
+        });
+    });
+
+    it('Lists a directory that holds only a README (#7)', function (t, done) {
+        var dir = tempProject(t, {
+                'README.md': '# Top',
+                'a.md': '# A',
+                'sub/README.md': '# Sub'
+            }),
+            rm = new RoadMarks();
+        rm.getFiles(dir + '/', dir, function (error, tree) {
+            should.not.exist(error);
+            tree.should.eql({'a.md': true, sub: {}});
+            done();
+        });
+    });
+
+    it('Skips files matched by .gitignore', function (t, done) {
+        var dir = tempProject(t, {
+                '.gitignore': 'build/\n',
+                'a.md': '# A',
+                'build/b.md': '# B',
+                'docs/build/c.md': '# C',
+                'docs/d.md': '# D'
+            }),
+            rm = new RoadMarks();
+        rm.findDocFiles(dir, dir, false, function (error, list) {
+            should.not.exist(error);
+            list.should.eql(['a.md', 'docs/d.md']);
+            done();
+        });
+    });
+
+    it('Runs from the command line', function (t) {
+        var dir = tempProject(t, {
+                'README.md': '# Project\n\n<!-- RM(tree:*) -->\n<!-- /RM -->\n\n## Usage\n',
+                'doc/guide.md': '# Guide\n'
+            }),
+            output;
+
+        output = childProcess.execFileSync(process.execPath, [BIN, '--help'], {encoding: 'utf8'});
+        output.should.match(/Usage: roadmarks/);
+
+        childProcess.execFileSync(process.execPath, [BIN, '-d', dir], {encoding: 'utf8'});
+        fs.readFileSync(dir + '/README.md', 'utf8').should.eql([
+            '# Project',
+            '',
+            '<!-- RM(tree:*) -->',
+            '',
+            '* [Usage](#usage)',
+            '****',
+            '',
+            '* [doc](./doc)',
+            '  * [Guide](./doc/guide.md)',
+            '',
+            '',
+            '',
+            '<!-- /RM -->',
+            '',
+            '## Usage',
+            ''
+        ].join(require('os').EOL));
     });
 });

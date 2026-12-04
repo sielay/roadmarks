@@ -12,7 +12,7 @@ module.exports = function (options) {
     var rm = new RoadMarks(options);
 
     function parseFile(file, callback) {
-        var file = path.resolve(file);
+        file = path.resolve(file);
 
         console.log(chalk.blue('Processing file ') + chalk.yellow(file));
         rm.content(file, function (error, content) {
@@ -31,14 +31,14 @@ module.exports = function (options) {
                 },
                 function (error, blockData) {
                     if (error) {
-                        console.log(chak.red(file));
-                        console.log(chak.red(error));
-                        return iterate();
+                        console.log(chalk.red(file));
+                        console.log(chalk.red(error));
+                        return callback();
                     }
                     fs.writeFile(file, blockData, 'utf8', function (error) {
                         if (error) {
-                            console.log(chak.red(file));
-                            console.log(chak.red(error));
+                            console.log(chalk.red(file));
+                            console.log(chalk.red(error));
                             return callback();
                         }
                         callback();
@@ -63,7 +63,7 @@ module.exports = function (options) {
 
                 if (list.length === 0) return;
                 var file = list.shift();
-                parseFile(file, iterate);
+                parseFile(path.resolve(options.dir, file), iterate);
             }
 
             iterate();
