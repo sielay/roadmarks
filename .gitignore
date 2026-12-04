@@ -79,3 +79,6 @@ build/Release
 node_modules
 
 
+
+# Website build output
+site/_site

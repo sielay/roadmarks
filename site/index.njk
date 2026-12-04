@@ -1,0 +1,100 @@
+---
+title: Roadmarks
+layout: base.njk
+---
+<section class="hero">
+  <h1>Tables of contents that keep up with your docs</h1>
+  <p class="lede">Roadmarks writes the navigation in your Markdown files. Mark a place with an HTML comment, run one command, and get links to every heading in the file and every page in your docs folder. Run it again after you change something, and the links follow.</p>
+  <pre><code>npm install --save-dev roadmarks
+npx roadmarks</code></pre>
+  <p><a class="button" href="/docs/">Read the docs</a></p>
+</section>
+
+<section>
+  <h2>Before and after</h2>
+  <p>Put an empty comment pair where the links go. <code>tree:docs</code> asks for the pages in the <code>docs</code> folder as well as the headings.</p>
+  <div class="compare">
+    <figure>
+      <figcaption>Before: <code>README.md</code></figcaption>
+<pre><code># My project
+
+&lt;!-- RM(tree:docs) --&gt;
+&lt;!-- /RM --&gt;
+
+## Install
+
+## Usage</code></pre>
+    </figure>
+    <figure>
+      <figcaption>After: <code>npx roadmarks</code></figcaption>
+<pre><code># My project
+
+&lt;!-- RM(tree:docs) --&gt;
+
+* [Install](#install)
+* [Usage](#usage)
+****
+
+* [docs](./docs)
+  * [Configuration](./docs/configuration.md)
+  * [Deployment](./docs/deployment.md)
+
+&lt;!-- /RM --&gt;
+
+## Install
+
+## Usage</code></pre>
+    </figure>
+  </div>
+  <p>GitHub, npm, and other Markdown viewers hide the comments and show the links. Everything between the comments belongs to Roadmarks; everything outside them stays yours.</p>
+</section>
+
+<section class="features">
+  <div>
+    <h2>Headings</h2>
+    <p>A nested list of the headings in the file, with links to their anchors. Set <code>depth</code> to list fewer levels.</p>
+  </div>
+  <div>
+    <h2>Trees of files</h2>
+    <p>Every Markdown page in a folder tree, listed by title. A <code>README.md</code> stands for its folder.</p>
+  </div>
+  <div>
+    <h2>Navigation</h2>
+    <p>Links to the parent, the top, and the previous and next page, so readers can move through the docs on GitHub.</p>
+  </div>
+  <div>
+    <h2>Indexes</h2>
+    <p>Lists or tables of the images and definitions in your docs, with links to the pages that use them.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Usage</h2>
+  <p>Run it in the project folder to process every Markdown file, or point it at a folder or a single file:</p>
+<pre><code>roadmarks
+roadmarks -d path/to/project
+roadmarks -f docs/guide.md</code></pre>
+  <p>Options go in brackets in the comment. Wrap any part of a file in an ignore block to keep it out:</p>
+<pre><code>&lt;!-- RM(tree:*,depth:2,nocontent) --&gt;
+&lt;!-- /RM --&gt;
+
+&lt;!-- RM-IGNORE --&gt;
+## Not in the table of contents
+&lt;!-- /RM-IGNORE --&gt;</code></pre>
+  <p>Roadmarks skips <code>node_modules</code>, files that <code>.gitignore</code> lists, and folders with their own Git repository. See <a href="/docs/cli/">Command line</a> and <a href="/docs/markup/">Markup</a> for every option.</p>
+</section>
+
+<section>
+  <h2>Docs</h2>
+  <ul>
+  {%- for doc in docs %}
+    <li><a href="{{ doc.url }}">{{ doc.title }}</a></li>
+  {%- endfor %}
+  </ul>
+</section>
+
+<section class="support">
+  <h2>Free, and kept up to date</h2>
+  <p>Roadmarks is free and MIT licensed. If it saves you time, a coffee helps me keep it working with each new Node.js release.</p>
+  <p><a class="kofi" href="https://ko-fi.com/K3E32BRVZQ" target="_blank" rel="noopener">Support me on Ko-fi</a></p>
+</section>

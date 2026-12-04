@@ -1,5 +1,0 @@
-
-
-
-
-   ![Cookies](cookies.gif)

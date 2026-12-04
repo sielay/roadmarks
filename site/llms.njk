@@ -1,0 +1,21 @@
+---
+permalink: /llms.txt
+eleventyExcludeFromCollections: true
+---
+# Roadmarks
+
+> A Node.js command-line tool that writes and updates tables of contents and navigation in Markdown files. It fills the space between `<!-- RM -->` and `<!-- /RM -->` comments with links to the file's headings, to the Markdown files in a folder tree, or both. MIT licence.
+
+Install with `npm install --save-dev roadmarks`, then run `npx roadmarks` in the project folder. Options go in brackets, such as `<!-- RM(tree:*,depth:2) -->`. Wrap text in `<!-- RM-IGNORE -->` and `<!-- /RM-IGNORE -->` to keep it out. Needs Node.js 18.3 or later.
+
+## Docs
+
+{% for doc in docs -%}
+- [{{ doc.title }}]({{ site.url }}{{ doc.url }})
+{% endfor %}
+## Optional
+
+- [Full text for agents]({{ site.url }}/llms-full.txt): the README and every docs page in one file
+- [Changelog]({{ site.repo }}/blob/master/CHANGELOG.md): what changed in each version
+- [Source code]({{ site.repo }})
+- [npm package](https://www.npmjs.com/package/roadmarks)

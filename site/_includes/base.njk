@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title and title != "Roadmarks" %}{{ title }} · {% endif %}Roadmarks</title>
+  <meta name="description" content="{{ description or 'Roadmarks writes and updates tables of contents and navigation in Markdown documentation, for one file or a whole folder tree.' }}">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="help" type="text/plain" href="/llms.txt" title="llms.txt">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+  <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+  {%- if page.url == "/" %}
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Roadmarks","description":"Writes and updates tables of contents and navigation in Markdown documentation.","codeRepository":"{{ site.repo }}","programmingLanguage":"JavaScript","runtimePlatform":"Node.js","license":"https://opensource.org/licenses/MIT","url":"{{ site.url }}/","author":{"@type":"Person","name":"Lukasz Sielski","url":"https://sielay.com"}}
+  </script>
+  {%- endif %}
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Roadmarks</a>
+    <nav>
+      <a href="/docs/">Docs</a>
+      <a href="{{ site.repo }}/blob/master/CHANGELOG.md">Changelog</a>
+      <a href="{{ site.repo }}">GitHub</a>
+      <a href="https://www.npmjs.com/package/roadmarks">npm</a>
+    </nav>
+  </header>
+  <main>
+    {{ content | safe }}
+  </main>
+  <footer class="bottom">
+    <p>Made by <a href="https://sielay.com">Lukasz Sielski</a>. MIT licence.</p>
+    <p><a class="kofi" href="https://ko-fi.com/K3E32BRVZQ" target="_blank" rel="noopener">Support me on Ko-fi</a></p>
+  </footer>
+</body>
+</html>
