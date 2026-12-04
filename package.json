@@ -1,36 +1,54 @@
 {
   "name": "roadmarks",
   "version": "2.0.0",
-  "description": "Extensive tool to create and maintain Markdown documentation tables of contents and navigation",
+  "description": "Writes and updates tables of contents and navigation in Markdown documentation",
   "main": "src/RoadMarks.js",
-  "scripts": {
-    "test": "node --test test/test.js"
-  },
   "bin": {
     "roadmarks": "./bin/roadmarks"
   },
+  "files": [
+    "bin",
+    "src",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/test.js",
+    "docs": "node bin/roadmarks"
+  },
+  "engines": {
+    "node": ">=18.3"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sielay/roadmarks.git"
+    "url": "git+https://github.com/sielay/roadmarks.git"
   },
   "keywords": [
     "toc",
-    "md",
+    "table-of-contents",
     "markdown",
-    "table",
-    "of",
-    "contents",
-    "list",
+    "md",
     "navigation",
-    "doc",
-    "documentation"
+    "documentation",
+    "docs",
+    "readme",
+    "cli"
   ],
-  "author": "lukaszsielski@gmail.com",
+  "author": "Lukasz Sielski (https://sielay.com)",
   "license": "MIT",
+  "funding": [
+    {
+      "type": "ko-fi",
+      "url": "https://ko-fi.com/K3E32BRVZQ"
+    },
+    {
+      "type": "individual",
+      "url": "https://sielay.com"
+    }
+  ],
   "bugs": {
     "url": "https://github.com/sielay/roadmarks/issues"
   },
-  "homepage": "https://github.com/sielay/roadmarks",
+  "homepage": "https://sielay.github.io/roadmarks/",
   "dependencies": {
     "chalk": "^4.1.2",
     "ignore": "^7.0.17",
@@ -39,13 +57,5 @@
   },
   "devDependencies": {
     "should": "^13.2.3"
-  },
-  "engines": {
-    "node": ">=18.3"
-  },
-  "files": [
-    "bin",
-    "src",
-    "CHANGELOG.md"
-  ]
+  }
 }

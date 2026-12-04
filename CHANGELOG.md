@@ -29,5 +29,7 @@
  * `require('roadmarks')` works: `main` points at `src/RoadMarks.js`
  * Fix a crash with `list-images` or `list-definitions` when a
    directory has no `README.md`
+ * A new README and documentation in `doc/`, a `LICENSE` file, and
+   Ko-fi links in `funding`
  * Tests run on the Node.js test runner, against a fixture project in
    `test/fixture`, on Node.js 18, 20, and 22 in GitHub Actions
